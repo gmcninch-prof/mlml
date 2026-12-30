@@ -1,7 +1,6 @@
 --
--- Time-stamp: <2026-05-11 Mon 17:36 EDT - george@valhalla>
+-- Time-stamp: <2026-12-30 Wed 10:44 EST - george@valhalla>
 --
-module
 
 import MLML.Tokens
 import MLML.Expression
@@ -21,18 +20,18 @@ inductive Symbol where
   | LBracket | RBracket | LBrace | RBrace | Comma |Eq
 deriving Repr, BEq
 
-def symbolToken : Symbol -> Token 
+def symbolToken : Symbol -> Token
   | .LBracket => Token.lbracket
   | .RBracket => Token.rbracket
   | .LBrace => Token.lbrace
   | .RBrace => Token.rbrace
   | .Comma => Token.comma
   | .Eq => Token.equals
-  
-def Parser (α : Type) := 
+
+def Parser (α : Type) :=
   (toks : List Token) → Except String (α × List Token)
 
-def noFuel : String := "parser error: input too deeply nested" 
+def noFuel : String := "parser error: input too deeply nested"
 
 def isLower (s : String) : Bool :=
   match s.toList with
@@ -58,14 +57,14 @@ instance : Alternative Parser where
   orElse p q := fun toks =>
     match p toks with
     | Except.error _ => q () toks
-    | ok => ok  
-  
+    | ok => ok
+
 def parseSymbol (sym:Symbol) : Parser Symbol :=
-  let stok := symbolToken sym 
+  let stok := symbolToken sym
   fun toks =>
     match toks with
     | [] => Except.error "nothing to parse"
-    | tok :: rest => 
+    | tok :: rest =>
       if tok == stok then
         Except.ok (sym,rest)
       else
@@ -99,7 +98,7 @@ def parseBool : Parser Bool :=
 
 --------------------------------------------------------------------------------
 mutual
-  
+
 def parseField (fuel : Nat): Parser (Field .Raw) := fun toks =>
   match fuel with
   | 0 => .error noFuel
@@ -108,8 +107,8 @@ def parseField (fuel : Nat): Parser (Field .Raw) := fun toks =>
     let (_, toks'') ← parseSymbol .Eq toks'
     let (expr, toks''') ← parseExpression n toks''
     pure (Field.mk id expr, toks''')
-  
-def parseFields (fuel : Nat) (acc : List (Field .Raw)) 
+
+def parseFields (fuel : Nat) (acc : List (Field .Raw))
     : Parser (List (Field .Raw)) := fun toks =>
   match fuel with
   | 0 => .error noFuel
@@ -120,13 +119,13 @@ def parseFields (fuel : Nat) (acc : List (Field .Raw))
     | Token.comma :: rest => parseFields n acc rest
     | _ => do
       let (f,toks') ← parseField n toks
-      parseFields n (f :: acc) toks' 
-    
-def parseExpressionList (fuel : Nat) (acc : List (Expression .Raw)) 
-    : Parser (List (Expression .Raw)) := fun toks => 
-  match fuel with 
+      parseFields n (f :: acc) toks'
+
+def parseExpressionList (fuel : Nat) (acc : List (Expression .Raw))
+    : Parser (List (Expression .Raw)) := fun toks =>
+  match fuel with
   | 0 => .error noFuel
-  | n+1 => 
+  | n+1 =>
     match toks with
       | [] => .ok (acc.reverse, [])
       | Token.rbracket :: rest => Except.ok (acc.reverse, rest)
@@ -138,7 +137,7 @@ def parseExpressionList (fuel : Nat) (acc : List (Expression .Raw))
 def parseExpression  (fuel : Nat) : Parser (Expression .Raw) := fun toks =>
   match fuel with
   | 0 => .error noFuel
-  | n+1 => 
+  | n+1 =>
     match toks with
     | [] => Except.error "nothing to parse"
     | tok :: rest  => match tok with
@@ -147,17 +146,17 @@ def parseExpression  (fuel : Nat) : Parser (Expression .Raw) := fun toks =>
       | Token.lbracket => do
         let (exprs,toks') ← parseExpressionList n [] rest
         pure (Expression.EList exprs,toks')
-      | Token.ident ident => 
-        
+      | Token.ident ident =>
+
         -- uncapitilized Token.ident → Expression.Id
-        if isLower ident then                           
-          Except.ok (Expression.Id () ident, rest)        
-        
-        -- capitalized Token.ident → Expression.Record          
-        else                                         
+        if isLower ident then
+          Except.ok (Expression.Id () ident, rest)
+
+        -- capitalized Token.ident → Expression.Record
+        else
           match rest with
           | [] => Except.ok (Expression.Record ident [], [])
-          | tok' :: rest' => 
+          | tok' :: rest' =>
             match tok' with
             | Token.lbrace => do
               let (fields,rest'') ← parseFields n [] rest'
@@ -170,15 +169,15 @@ end
 
 
 def parseTopLevel : Parser TopLevel := fun toks =>
-  match toks with 
+  match toks with
     | [] => Except.error "nothing to parse"
     | .ident "let" :: rest => do
-      let (.mk id rexpr,rest')  ← parseField toks.length rest            
+      let (.mk id rexpr,rest')  ← parseField toks.length rest
       .ok (TopLevel.Let id rexpr,rest')
     | _ => do
       let (expr,rest') ← parseExpression toks.length toks
       .ok (TopLevel.Expr expr,rest')
- 
+
  def parseTopLevelList : Parser (List TopLevel) := fun toks =>
   go toks.length toks
 where
@@ -189,4 +188,3 @@ where
     let (tl, rest) ← parseTopLevel toks
     let (tls, rest') ← go n rest
     .ok (tl :: tls, rest')
-

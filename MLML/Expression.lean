@@ -1,7 +1,7 @@
 --
--- Time-stamp: <2026-05-11 Mon 17:35 EDT - george@valhalla>
+-- Time-stamp: <2026-12-30 Wed 10:45 EST - george@valhalla>
 --
-module 
+
 
 --------------------------------------------------------------------------------
 
@@ -18,7 +18,7 @@ instance {p : Phase} : Repr (IdPayload p) where
     | .Resolved => Empty.elim e
 
 --==============================================================================
-mutual 
+mutual
 inductive Field (p : Phase) where
   | mk : String → Expression p → Field p
 deriving Repr
@@ -47,21 +47,21 @@ def Field.name : Field E → String
 --------------------------------------------------------------------------------
 
 --==============================================================================
-mutual 
+mutual
   def Field.render { p : Phase}  (n : Nat) : Field p → String := fun field =>
     let indent := String.ofList (List.replicate (2 * n) ' ')
     match field with
     | .mk id val => indent ++ id ++ " = " ++ Expression.render n val
 
-  def Expression.render { p : Phase} (n : Nat) : 
+  def Expression.render { p : Phase} (n : Nat) :
       Expression p → String := fun expr =>
     let indent := String.ofList (List.replicate (2 * n) ' ')
     match expr with
     | .EList xs =>
         let inner := String.ofList (List.replicate (2 * (n + 1)) ' ')
-        let items := xs.attach.map (fun ⟨a, _⟩ => 
+        let items := xs.attach.map (fun ⟨a, _⟩ =>
           inner ++ Expression.render (n + 1) a)
-        "[\n" ++ String.intercalate "\n" items ++ "\n" ++ indent ++ "]"        
+        "[\n" ++ String.intercalate "\n" items ++ "\n" ++ indent ++ "]"
     | .StrLit s => "\"" ++ s ++ "\""
     | .NatLit n => toString n
     | .BoolLit b => toString b
@@ -89,7 +89,7 @@ def lookupField (name : String) (fields : List (Field p)) : Except String (Expre
 
 abbrev Environment := List (String × (Expression .Resolved))
 
-def lookupInEnvironment (id : String) (env :Environment) : Except String (Expression .Resolved) := 
+def lookupInEnvironment (id : String) (env :Environment) : Except String (Expression .Resolved) :=
   match List.lookup id env with
   | .some expr => .ok expr
   | .none => .error s!"Identifier {id} not found"
@@ -99,8 +99,8 @@ def lookupInEnvironment (id : String) (env :Environment) : Except String (Expres
 mutual
 
 
-def resolve : Environment 
-            → Expression .Raw 
+def resolve : Environment
+            → Expression .Raw
             → Except String (Expression .Resolved) :=
   fun env rexp => do
     match rexp with
@@ -117,13 +117,13 @@ def resolve : Environment
       let value ← lookupInEnvironment ident env
       pure value
 
-def resolveField : Environment 
-                 → Field .Raw 
+def resolveField : Environment
+                 → Field .Raw
                  → Except String (Field .Resolved) :=
   fun env (.mk ident rexp) => do
     let exp ← resolve env rexp
     pure <| .mk ident exp
-    
+
 end
 --==============================================================================
 

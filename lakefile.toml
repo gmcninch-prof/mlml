@@ -1,6 +1,6 @@
 name = "MLML"
 version = "0.1.0"
-#defaultTargets = ["mlml"]
+defaultTargets = ["MLML", "test"]
 
 [[lean_lib]]
 name = "MLML"

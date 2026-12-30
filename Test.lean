@@ -2,8 +2,8 @@ import Init.System.IO
 import MLML
 import MLML.Codec
 
-inductive Pet 
-  | Cat 
+inductive Pet
+  | Cat
   | Dog
   | Hamster
 deriving Repr
@@ -29,7 +29,7 @@ instance : Decode Pet where
     | .Record "Dog" [] => .ok Pet.Dog
     | e => .error s!"Expected Pet, received {repr e}"
 
-open Codec in  
+open Codec in
 instance : DecodeRecord MyDataF where
   decodeFields fs := {
       name     := decodeField "name" fs,
@@ -39,7 +39,7 @@ instance : DecodeRecord MyDataF where
       }
   collect x := do
     let name ← x.name
-    let age  ← x.age 
+    let age  ← x.age
     let pet  ← x.pet
     let children ← x.children
     pure { name, age, pet, children }
@@ -60,15 +60,15 @@ instance : Decode MyData where
 
 
 def s1 := "
-MyData { 
+MyData {
   name = alice
   children = children
- ;; pet = Cat
- ;; age = 38  
+  pet = Cat
+  age = 38
 }
 
 let alice = \"Alice\"
-let children = [ \"Bob\" \"Cathy\" ]  
+let children = [ \"Bob\" \"Cathy\" ]
 "
 
 
@@ -89,26 +89,26 @@ def s3 := "
 Test {
   a = 1
   b = 2
-  c = Test 
+  c = Test
     a = 1
     b = 2
     c = \"3\"
   }
 }
-"    
-    
-def test (s : String) : IO Unit := do 
+"
+
+def test (s : String) : IO Unit := do
     match expressionFromString s with
     | .ok expr => IO.println expr
     | .error s => IO.println s
-    
+
 def main : IO Unit := do
   match (@parseAndDecode MyData _ s1) with
   | .ok md => IO.println <| reprStr md
   | .error e => IO.println e
-  
-  IO.println <| String.intercalate "\n" (checkErrors "MyData" MyDataF s1) 
-  
+
+  IO.println <| String.intercalate "\n" (checkErrors "MyData" MyDataF s1)
+
   [ s2, s3 ].forM test
 
 

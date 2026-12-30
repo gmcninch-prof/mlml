@@ -1,10 +1,9 @@
 --
--- Time-stamp: <2026-05-11 Mon 17:35 EDT - george@valhalla>
+-- Time-stamp: <2026-12-30 Wed 10:44 EST - george@valhalla>
 --
-module
 
 import MLML.Expression
-open Expression 
+open Expression
 
 --------------------------------------------------------------------------------
 namespace Codec
@@ -18,7 +17,7 @@ instance : Alternative (Except String) where
     | Except.ok x  => Except.ok x
     | Except.error _ => b ()
 
-def decodeField [Decode α] (name : String) (fs : List (Field .Resolved)) 
+def decodeField [Decode α] (name : String) (fs : List (Field .Resolved))
     : Except String α :=
   lookupField name fs >>= Decode.decode
 
@@ -31,7 +30,7 @@ instance : Decode String where
   decode
     | .StrLit s => .ok s
     | e => .error s!"expected raw string, got {repr e}"
-    
+
 instance : Decode Nat where
   decode
     | .NatLit n => .ok n
@@ -40,9 +39,9 @@ instance : Decode Nat where
 instance : Decode Bool where
   decode
     | .BoolLit b => .ok b
-    | e => .error s!"expected raw Bool, got {repr e}"  
+    | e => .error s!"expected raw Bool, got {repr e}"
 
--- Expression-level Option decoder 
+-- Expression-level Option decoder
 instance [Codec.Decode α] : Codec.Decode (Option α) where
   decode
     | .Record "none" [] => .ok none
@@ -58,21 +57,21 @@ def decodeFieldOpt [Codec.Decode α] (name : String) (fs : List (Field .Resolved
   | .error _ => .ok none          -- missing field ↦ none
   | .ok expr => Codec.Decode.decode expr |>.map some
 
-def decodeFieldList [Decode α] (name : String) 
+def decodeFieldList [Decode α] (name : String)
     (fs : List (Field .Resolved)) : Except String (List α) :=
   match lookupField name fs with
   | .error _ => .ok []
   | .ok expr => Decode.decode expr
-  
-def decodeFieldDefault [Decode α] (name : String) (default : α) 
+
+def decodeFieldDefault [Decode α] (name : String) (default : α)
     (fs : List (Field .Resolved)) : Except String α :=
   match lookupField name fs with
   | .error _ => .ok default
-  | .ok expr => Decode.decode expr  
+  | .ok expr => Decode.decode expr
 
 -- Codec.lean additions
 
-def forget : Except String α → Except String Unit := 
+def forget : Except String α → Except String Unit :=
   (·.map (fun _ => ()))
 
 def Except.toError : Except ε α → Option ε
@@ -85,7 +84,7 @@ class DecodeRecord (R : (Type → Type) → Type) where
   errors       : R (Except String) → List String
 
 
-def checkRecord (recordId : String) (e : Expression .Resolved) 
+def checkRecord (recordId : String) (e : Expression .Resolved)
     : Except String (List (Field .Resolved)) :=
   match e with
   | .Record id fs =>
@@ -95,30 +94,30 @@ def checkRecord (recordId : String) (e : Expression .Resolved)
       .error s!"Expected Record type {recordId}; got type {id}"
   | e => .error s!"Expected a Record; got {e}"
 
-def decodeRecord (recordId : String) (R : (Type → Type) → Type) 
-    [DecodeRecord R] (e : Expression .Resolved) 
+def decodeRecord (recordId : String) (R : (Type → Type) → Type)
+    [DecodeRecord R] (e : Expression .Resolved)
     : Except String (R id) := do
   DecodeRecord.collect <| DecodeRecord.decodeFields (← checkRecord recordId e)
 
-def decodeErrorRecord (recordId : String) (R: (Type → Type) → Type) 
+def decodeErrorRecord (recordId : String) (R: (Type → Type) → Type)
     [DecodeRecord R] (e : Expression .Resolved)
-    : List String := 
+    : List String :=
   match checkRecord recordId e with
-  | .ok fs => 
+  | .ok fs =>
     let res : R (Except String) := DecodeRecord.decodeFields fs
     DecodeRecord.errors res
-  | .error e => [ e ] 
+  | .error e => [ e ]
 
 
-def checkFields {R : (Type → Type) → Type} 
+def checkFields {R : (Type → Type) → Type}
     (p : R (Except String))
-    (checks : List ((R (Except String) → Except String Unit))) 
-    : List String :=      
-  checks.map (fun m => m p |> Except.toError) |>.filterMap (fun o => o)    
+    (checks : List ((R (Except String) → Except String Unit)))
+    : List String :=
+  checks.map (fun m => m p |> Except.toError) |>.filterMap (fun o => o)
 
 
 end Codec
- 
+
 
 
 --------------------------------------------------------------------------------
