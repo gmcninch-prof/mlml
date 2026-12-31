@@ -33,9 +33,6 @@ def symbolToken : Symbol -> Token
 abbrev Parser (k : Nat) (α : Type) :=
   (toks : List Token) → Except String (α × {r : List Token // r.length + k ≤ toks.length})
 
-
-def noFuel : String := "parser error: input too deeply nested"
-
 def isLower (s : String) : Bool :=
   match s.toList with
   | c :: _ => c.isLower
