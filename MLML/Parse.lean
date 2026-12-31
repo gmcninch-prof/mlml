@@ -1,5 +1,5 @@
 --
--- Time-stamp: <2026-12-30 Wed 14:40 EST - george@valhalla>
+-- Time-stamp: <2026-12-31 Thu 09:09 EST - george@valhalla>
 --
 
 import MLML.Tokens
@@ -110,69 +110,70 @@ def wrap {j k : Nat} {s toks : List Token} {α β : Type} (f : α → β)
   | .ok (a, ⟨r, _⟩) => .ok (f a, ⟨r, by grind⟩)
   | .error e => .error e
 
+
+/-
+Termination: every recursive call decreases (toks.length, rank) lexicographically.
+
+Most calls come after a token has been consumed, so `toks.length` drops.
+The exceptions are the list parsers, which pass their whole input to an item parser:
+    parseFields → parseField,   parseExpressionList → parseExpression
+There the length is unchanged and the rank drops instead.
+
+Rule: a parser may call another on the *same* tokens only if its own rank is higher.
+-/
+abbrev itemRank : Nat := 0
+abbrev listRank : Nat := 1
+
 --------------------------------------------------------------------------------
 mutual
 
 def parseField : Parser 1 (Field .Raw) := fun toks => do
-  let (id, toks') ← parseString toks
-  let (_, toks'') ← parseSymbol .Eq toks'
-  let (expr, toks''') ← parseExpression toks''
-  wrap (Field.mk id) (parseExpression toks'')
+  let (id, rest) ← parseString toks
+  let (_, rest) ← parseSymbol .Eq rest
+  wrap (Field.mk id) (parseExpression rest)
+termination_by toks => (toks.length, itemRank)
 
-  termination_by toks => (toks.length,0)
-
-def parseFields (acc : List (Field .Raw))
-    : Parser 0 (List (Field .Raw)) := fun toks =>
+def parseFields (acc : List (Field .Raw)) : Parser 0 (List (Field .Raw)) := fun toks =>
   match toks with
   | [] => .ok (acc.reverse, ⟨[], by simp⟩)
-  | Token.rbrace :: rest => Except.ok (acc.reverse, ⟨rest, by simp⟩)
-  | Token.comma :: rest => wrap id (parseFields acc rest)
-  | ts => do
-    let (f, toks') ← parseField ts
-    wrap id (parseFields (f :: acc) toks')
+  | .rbrace :: rest => .ok (acc.reverse, ⟨rest, by simp⟩)
+  | .comma :: rest => wrap id (parseFields acc rest)
+  | toks => do
+    let (field, rest) ← parseField toks
+    wrap id (parseFields (field :: acc) rest)
+termination_by toks => (toks.length, listRank)
 
-  termination_by toks => (toks.length,1)
 
-def parseExpressionList (acc : List (Expression .Raw))
-    : Parser 0 (List (Expression .Raw)) := fun toks =>
+def parseExpressionList (acc : List (Expression .Raw)) : Parser 0 (List (Expression .Raw)) := fun toks =>
   match toks with
-    | [] => .ok (acc.reverse, ⟨[], by simp⟩)
-    | Token.rbracket :: rest => Except.ok (acc.reverse, ⟨rest, by grind⟩)
-    | Token.comma :: rest => do
-      let (r,toks) ← parseExpressionList acc rest
-      Except.ok (r,⟨toks, by grind⟩)
-    | toks => do
-      let (expr, toks') ← parseExpression toks
-      let (r,rest) ← parseExpressionList (expr :: acc) toks'
-      pure (r,⟨rest, by grind⟩)
+  | [] => .ok (acc.reverse, ⟨[], by simp⟩)
+  | .rbracket :: rest => .ok (acc.reverse, ⟨rest, by simp⟩)
+  | .comma :: rest => wrap id (parseExpressionList acc rest)
+  | toks => do
+    let (expr, rest) ← parseExpression toks
+    wrap id (parseExpressionList (expr :: acc) rest)
+termination_by toks => (toks.length, listRank)
 
-  termination_by toks => (toks.length,1)
 
 def parseExpression : Parser 1 (Expression .Raw) := fun toks =>
   match toks with
-  | [] => Except.error "nothing to parse"
-  | tok :: rest  => match tok with
-    | Token.strLit s => Except.ok (Expression.StrLit s, ⟨rest, by grind⟩)
-    | Token.natLit n => Except.ok (Expression.NatLit n, ⟨rest, by grind⟩)
-    | Token.lbracket => wrap .EList (parseExpressionList [] rest)
-    | Token.ident ident =>
-       -- uncapitilized Token.ident → Expression.Id
-      if isLower ident then
-        Except.ok (Expression.Id () ident, ⟨rest, by grind⟩)
-       -- capitalized Token.ident → Expression.Record
-      else
-        match rest with
-        | [] => Except.ok (Expression.Record ident [], ⟨[], by simp⟩)
-        | tok' :: rest' =>
-          match tok' with
-          | Token.lbrace => wrap (Expression.Record ident) (parseFields [] rest')
-          | _ => Except.ok (Expression.Record ident [], ⟨tok'::rest', by grind⟩)
-    | _ => Except.error "malformed expression"
-
-  termination_by toks => (toks.length,0)
+  | [] => .error "nothing to parse"
+  | .strLit s :: rest => .ok (.StrLit s, ⟨rest, by simp⟩)
+  | .natLit n :: rest => .ok (.NatLit n, ⟨rest, by simp⟩)
+  | .lbracket :: rest => wrap .EList (parseExpressionList [] rest)
+  | .ident ident :: rest =>
+    -- uncapitalized: an identifier
+    if isLower ident then .ok (.Id () ident, ⟨rest, by simp⟩)
+    -- capitalized: a record, possibly with no fields
+    else match rest with
+      | .lbrace :: rest' => wrap (.Record ident) (parseFields [] rest')
+      | rest => .ok (.Record ident [], ⟨rest, by simp⟩)
+  | _ => .error "malformed expression"
+termination_by toks => (toks.length, itemRank)
 
 end
 --------------------------------------------------------------------------------
+
 
 
 def parseTopLevel : Parser 1 TopLevel := fun toks =>
@@ -183,11 +184,10 @@ def parseTopLevel : Parser 1 TopLevel := fun toks =>
       .ok (TopLevel.Let id rexpr,⟨rest',by grind⟩)
     | toks => wrap .Expr (parseExpression toks)
 
- def parseTopLevelList : Parser 0 (List TopLevel) := fun toks =>
- match toks with
- | [] => .ok ([],⟨[],by simp⟩)
- | toks => do
+def parseTopLevelList : Parser 0 (List TopLevel) := fun toks =>
+  match toks with
+  | [] => .ok ([], ⟨[], by simp⟩)
+  | toks => do
     let (tl, rest) ← parseTopLevel toks
-    let (tls, rest') ← parseTopLevelList rest
-    .ok (tl :: tls, ⟨rest', by grind⟩)
+    wrap (tl :: ·) (parseTopLevelList rest)
 termination_by toks => toks.length
