@@ -1,5 +1,5 @@
 --
--- Time-stamp: <2026-12-31 Thu 09:09 EST - george@valhalla>
+-- Time-stamp: <2026-12-31 Thu 09:11 EST - george@valhalla>
 --
 
 import MLML.Tokens
@@ -40,27 +40,6 @@ def isLower (s : String) : Bool :=
   match s.toList with
   | c :: _ => c.isLower
   | [] => false
-
--- instance : Monad Parser where
---   pure a := fun toks => Except.ok (a, toks)
---   bind p f := fun toks => do
---     let (a, toks') ← p toks
---     f a toks'
-
--- instance : MonadExcept String Parser where
---   throw e := fun _ => Except.error e
---   tryCatch p f := fun toks =>
---     match p toks with
---     | Except.error e => f e toks
---     | ok => ok
-
--- instance : Alternative Parser where
-
---   failure := fun _ => Except.error "failure"
---   orElse p q := fun toks =>
---     match p toks with
---     | Except.error _ => q () toks
---     | ok => ok
 
 def parseSymbol (sym:Symbol) : Parser 1 Symbol :=
   let stok := symbolToken sym
