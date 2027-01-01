@@ -1,10 +1,10 @@
 name = "MLML"
 version = "0.1.0"
-defaultTargets = ["MLML", "test"]
+defaultTargets = ["MLML"]
+testDriver = "Tests"
 
 [[lean_lib]]
 name = "MLML"
 
-[[lean_exe]]
-name = "test"
-root = "Test"
+[[lean_lib]]
+name = "Tests"
