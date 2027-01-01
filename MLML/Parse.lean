@@ -136,6 +136,7 @@ def parseExpression : Parser 1 (Expression .Raw) := fun toks =>
   | [] => .error "nothing to parse"
   | .strLit s :: rest => .ok (.StrLit s, ⟨rest, by simp⟩)
   | .natLit n :: rest => .ok (.NatLit n, ⟨rest, by simp⟩)
+  | .boolLit b :: rest => .ok (.BoolLit b, ⟨rest, by simp⟩)
   | .lbracket :: rest => wrap .EList (parseExpressionList [] rest)
   | .ident ident :: rest =>
     -- uncapitalized: an identifier

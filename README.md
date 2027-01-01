@@ -19,7 +19,7 @@ An `mlml` file contains a single `Expression`, which can be:
 
 - **String literals**: `"hello"`
 - **Natural number literals**: `42`
-- **Boolean literals**: `true`, `false`
+- **Boolean literals**: `True`, `False`
 - **Identifiers** (for let-bindings):  `classRoom`
 - **Record** (named records): `Semester { ay = 2025 term = Fall }`
     (possibly with no arguments): `Mon`, `Fall`, `AllDay`

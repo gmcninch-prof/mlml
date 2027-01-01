@@ -44,11 +44,11 @@ instance : Decode Bool where
 -- Expression-level Option decoder
 instance [Codec.Decode α] : Codec.Decode (Option α) where
   decode
-    | .Record "none" [] => .ok none
-    | .Record "some" fs => do
+    | .Record "None" [] => .ok none
+    | .Record "Some" fs => do
         let v ← Codec.decodeField "val" fs
         .ok (some v)
-    | e => .error s!"expected none/some constructor, got {repr e}"
+    | e => .error s!"expected None/Some constructor, got {repr e}"
 
 -- Field-level: absent → none, present → decoded value
 def decodeFieldOpt [Codec.Decode α] (name : String) (fs : List (Field .Resolved))
